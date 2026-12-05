@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { count, eq } from "drizzle-orm";
 import type { JobCategory } from "../../domain/constants.js";
 import { db } from "../client.js";
 import { subscribers } from "../schema.js";
@@ -51,6 +51,14 @@ export async function listSubscribers() {
     })
     .from(subscribers)
     .orderBy(subscribers.createdAt);
+}
+
+export async function countActiveSubscribers(): Promise<number> {
+  const rows = await db
+    .select({ total: count() })
+    .from(subscribers)
+    .where(eq(subscribers.isActive, true));
+  return Number(rows[0]?.total ?? 0);
 }
 
 export async function listActiveSubscribers() {

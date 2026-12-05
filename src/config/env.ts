@@ -28,6 +28,7 @@ const envSchema = z
     EMAIL_FROM: z.string().min(3).max(200).refine((value) => value.includes("@"), {
       message: "EMAIL_FROM must include an email address",
     }),
+    SUBSCRIBER_NOTIFY_EMAIL: z.string().email(),
     LLM_PROVIDER: z.enum(["openai", "anthropic", "ollama"]),
     OPENAI_API_KEY: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
     ANTHROPIC_API_KEY: z.preprocess(emptyToUndefined, z.string().min(1).optional()),

@@ -135,6 +135,8 @@ curl -s -X POST http://127.0.0.1:3000/api/subscribers \
   -d '{"email":"ana@example.com","name":"Ana Pérez","interests":["OFICIOS","ESTUDIANTES"]}'
 ```
 
+Cada alta nueva avisa a `SUBSCRIBER_NOTIFY_EMAIL` con quién se anotó y el total de suscriptores activos. Si ese aviso falla, la suscripción igual queda guardada.
+
 Si un suscriptor no tiene ofertas nuevas de las últimas 24 horas en sus intereses, no se le envía correo.
 
 ## Correo y DNS

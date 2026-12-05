@@ -55,6 +55,8 @@ Darse de baja no pide clave. El enlace del mail abre `GET /api/unsubscribe?token
 
 El formulario le dice a la persona que va a llegar un mail de confirmación. La API, al guardar el suscriptor, no envía ese correo: si se quiere, lo manda n8n después del alta.
 
+Cada alta nueva avisa a `SUBSCRIBER_NOTIFY_EMAIL` con el nombre, el correo, los perfiles y el total de suscriptores activos. Si ese aviso no sale, la suscripción igual queda guardada. Un correo repetido no dispara otro aviso.
+
 ## Reglas de clasificación
 
 | Perfil | Qué entra |

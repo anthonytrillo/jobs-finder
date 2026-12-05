@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { JOB_CATEGORIES } from "../domain/constants.js";
 import { createSubscriber } from "../db/repositories/subscribers.repository.js";
+import { notifyNewSubscriber } from "../services/mailer/signup-notice.js";
 import { toPlainText } from "../services/sanitize.js";
 import { runCli } from "./cli.js";
 
@@ -26,6 +27,7 @@ await runCli(async () => {
     name: toPlainText(parsed.data.name),
     interests: parsed.data.interests,
   });
+  await notifyNewSubscriber(created);
   return {
     id: created.id,
     email: created.email,

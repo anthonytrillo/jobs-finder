@@ -6,6 +6,7 @@ import {
   DuplicateSubscriberError,
   listSubscribers,
 } from "../../db/repositories/subscribers.repository.js";
+import { notifyNewSubscriber } from "../../services/mailer/signup-notice.js";
 import { toPlainText } from "../../services/sanitize.js";
 import { parseBody } from "../plugins/api-key.js";
 
@@ -33,6 +34,7 @@ export async function registerSubscriberRoutes(app: FastifyInstance): Promise<vo
         name,
         interests: body.data.interests,
       });
+      await notifyNewSubscriber(created);
       return reply.code(201).send({
         id: created.id,
         email: created.email,
