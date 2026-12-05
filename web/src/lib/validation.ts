@@ -56,6 +56,10 @@ export type FieldErrors = {
   turnstile?: string;
 };
 
+export function firstFieldMessage(errors: FieldErrors): string | null {
+  return errors.name ?? errors.email ?? errors.interests ?? errors.zone ?? errors.turnstile ?? null;
+}
+
 export type SubscriptionInput = {
   name: string;
   email: string;

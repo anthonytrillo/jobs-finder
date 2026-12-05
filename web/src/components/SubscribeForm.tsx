@@ -1,9 +1,9 @@
 import { Briefcase, Check, GraduationCap, LoaderCircle, Wrench } from "lucide-react";
-import { useRef, useState, type FormEvent, type RefObject } from "react";
+import { useEffect, useRef, useState, type FormEvent, type RefObject } from "react";
 import { INTERESTS, ZONES, type InterestId, type ZoneId } from "../lib/constants.ts";
 import { sanitizeEmail, sanitizeName } from "../lib/sanitize.ts";
 import { isHttpUrl, postSubscription, SubscribeError, toPayload } from "../lib/submit.ts";
-import { validateSubscription, type FieldErrors } from "../lib/validation.ts";
+import { firstFieldMessage, validateSubscription, type FieldErrors } from "../lib/validation.ts";
 import { TurnstileWidget, type TurnstileHandle } from "./TurnstileWidget.tsx";
 
 const ICONS = {
@@ -17,10 +17,11 @@ const submitButton =
 
 type Props = {
   siteKey: string;
-  onSuccess: () => void;
+  confirmedEmail: string | null;
+  onSuccess: (email: string) => void;
 };
 
-export function SubscribeForm({ siteKey, onSuccess }: Props) {
+export function SubscribeForm({ siteKey, confirmedEmail, onSuccess }: Props) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [interests, setInterests] = useState<InterestId[]>([]);
@@ -31,8 +32,12 @@ export function SubscribeForm({ siteKey, onSuccess }: Props) {
   const [touched, setTouched] = useState({ name: false, email: false });
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [pendingLabel, setPendingLabel] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const sendingRef = useRef(false);
+  const feedbackRef = useRef<HTMLParagraphElement>(null);
+  const confirmedRef = useRef<HTMLParagraphElement>(null);
   const turnstileRef = useRef<TurnstileHandle>(null);
   const nameRef = useRef<HTMLInputElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
@@ -54,7 +59,19 @@ export function SubscribeForm({ siteKey, onSuccess }: Props) {
   const showNameError = (submitted || touched.name) && Boolean(errors.name);
   const showEmailError = Boolean(suggestion) || ((submitted || touched.email) && Boolean(errors.email));
   const showInterestsError = submitted && Boolean(errors.interests);
-  const showTurnstileError = (!siteKey || turnstileFailed || submitted) && Boolean(errors.turnstile);
+  const showTurnstileError = submitted && Boolean(errors.turnstile);
+  const feedback = formError ?? (submitted ? firstFieldMessage(errors) : null);
+
+  useEffect(() => {
+    confirmedRef.current?.focus();
+  }, []);
+
+  useEffect(() => {
+    if (attempt === 0) {
+      return;
+    }
+    feedbackRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [attempt]);
 
   function toggleInterest(id: InterestId) {
     setInterests((current) =>
@@ -79,47 +96,52 @@ export function SubscribeForm({ siteKey, onSuccess }: Props) {
 
     setSubmitted(true);
     setFormError(null);
-
-    if (websiteUrl.trim() !== "") {
-      onSuccess();
-      return;
-    }
-
-    const cleanName = sanitizeName(name);
-    const cleanEmail = sanitizeEmail(email);
-    setName(cleanName);
-    setEmail(cleanEmail);
-
-    const result = validateSubscription({
-      name: cleanName,
-      email: cleanEmail,
-      interests,
-      zone,
-      turnstileToken,
-      turnstileConfigured,
-    });
-
-    if (!result.ok) {
-      focusFirstError(result.errors, {
-        name: nameRef,
-        email: emailRef,
-        interests: interestsRef,
-        turnstile: turnstileErrorRef,
-      });
-      return;
-    }
-
-    const webhookUrl = import.meta.env.VITE_WEBHOOK_URL?.trim() ?? "";
-    if (!isHttpUrl(webhookUrl)) {
-      setFormError("Ahora no podemos anotar suscripciones. Probá más tarde.");
-      return;
-    }
-
+    setAttempt((current) => current + 1);
     sendingRef.current = true;
     setSubmitting(true);
+    setPendingLabel("Revisando...");
+
     try {
+      await waitForClickFeedback();
+
+      const cleanName = sanitizeName(name);
+      const cleanEmail = sanitizeEmail(email);
+      setName(cleanName);
+      setEmail(cleanEmail);
+
+      if (websiteUrl.trim() !== "") {
+        onSuccess(cleanEmail || "tu correo");
+        return;
+      }
+
+      const result = validateSubscription({
+        name: cleanName,
+        email: cleanEmail,
+        interests,
+        zone,
+        turnstileToken,
+        turnstileConfigured,
+      });
+
+      if (!result.ok) {
+        focusFirstError(result.errors, {
+          name: nameRef,
+          email: emailRef,
+          interests: interestsRef,
+          turnstile: turnstileErrorRef,
+        });
+        return;
+      }
+
+      const webhookUrl = import.meta.env.VITE_WEBHOOK_URL?.trim() ?? "";
+      if (!isHttpUrl(webhookUrl)) {
+        setFormError("Ahora no podemos anotar suscripciones. Probá más tarde.");
+        return;
+      }
+
+      setPendingLabel("Suscribiendo...");
       await postSubscription(toPayload(result.value), webhookUrl);
-      onSuccess();
+      onSuccess(result.value.email);
     } catch (error) {
       turnstileRef.current?.reset();
       setTurnstileToken("");
@@ -139,11 +161,22 @@ export function SubscribeForm({ siteKey, onSuccess }: Props) {
     } finally {
       sendingRef.current = false;
       setSubmitting(false);
+      setPendingLabel(null);
     }
   }
 
   return (
     <form className="relative grid gap-5" noValidate onSubmit={handleSubmit} aria-busy={submitting}>
+      {confirmedEmail ? (
+        <p
+          ref={confirmedRef}
+          role="status"
+          tabIndex={-1}
+          className="notice-in rounded-xl bg-plaza-soft px-3 py-3 text-sm font-medium text-plaza outline-none"
+        >
+          Listo. Anotamos a {confirmedEmail}.
+        </p>
+      ) : null}
       <div className="absolute -left-[10000px] h-px w-px overflow-hidden" aria-hidden="true">
         <label htmlFor="website_url">Dejá este campo vacío</label>
         <input
@@ -349,20 +382,26 @@ export function SubscribeForm({ siteKey, onSuccess }: Props) {
         ) : null}
       </div>
 
-      {formError ? (
-        <p role="alert" className="rounded-xl bg-danger-soft px-3 py-3 text-sm font-medium text-danger">
-          {formError}
+      {feedback ? (
+        <p
+          key={attempt}
+          ref={feedbackRef}
+          role="alert"
+          tabIndex={-1}
+          className="notice-in rounded-xl bg-danger-soft px-3 py-3 text-sm font-medium text-danger outline-none"
+        >
+          {feedback}
         </p>
       ) : null}
 
       <p className="sr-only" aria-live="polite">
-        {submitting ? "Suscribiendo" : ""}
+        {pendingLabel ?? ""}
       </p>
       <button type="submit" className={submitButton} disabled={submitting}>
-        {submitting ? (
+        {pendingLabel ? (
           <>
             <LoaderCircle className="size-5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
-            Suscribiendo...
+            {pendingLabel}
           </>
         ) : (
           "Suscribirme"
@@ -370,6 +409,12 @@ export function SubscribeForm({ siteKey, onSuccess }: Props) {
       </button>
     </form>
   );
+}
+
+function waitForClickFeedback(): Promise<void> {
+  return new Promise((resolve) => {
+    window.setTimeout(resolve, 180);
+  });
 }
 
 function fieldClass(tone: "normal" | "danger" | "hint"): string {

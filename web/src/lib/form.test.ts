@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import { whatsappShareUrl } from "./share.ts";
 import { sanitizeEmail, sanitizeName } from "./sanitize.ts";
 import { toPayload } from "./submit.ts";
-import { emailSuggestion, isValidEmail, validateSubscription } from "./validation.ts";
+import { emailSuggestion, firstFieldMessage, isValidEmail, validateSubscription } from "./validation.ts";
 
 const ready = {
   turnstileToken: "token-de-prueba",
@@ -76,6 +76,7 @@ describe("validateSubscription", () => {
       return;
     }
     assert.match(result.errors.name ?? "", /2 letras/);
+    assert.equal(firstFieldMessage(result.errors), result.errors.name);
     assert.equal(result.errors.email, "¿Quisiste decir @hotmail.com?");
     assert.match(result.errors.interests ?? "", /al menos un tipo/);
     assert.equal(result.suggestion, "ana@hotmail.com");

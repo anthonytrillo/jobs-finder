@@ -4,9 +4,25 @@ import { SiteFooter } from "./components/SiteFooter.tsx";
 import { SubscribeForm } from "./components/SubscribeForm.tsx";
 import { SuccessCard } from "./components/SuccessCard.tsx";
 
+type View =
+  | { kind: "form"; confirmedEmail: string | null; formKey: number }
+  | { kind: "success"; email: string; formKey: number };
+
 export function App() {
-  const [done, setDone] = useState(false);
+  const [view, setView] = useState<View>({ kind: "form", confirmedEmail: null, formKey: 0 });
   const siteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY?.trim() ?? "";
+
+  function showSuccess(email: string) {
+    setView((current) => ({ kind: "success", email, formKey: current.formKey }));
+  }
+
+  function backToForm(email: string) {
+    setView((current) => ({
+      kind: "form",
+      confirmedEmail: email,
+      formKey: current.formKey + 1,
+    }));
+  }
 
   return (
     <div className="city-grid min-h-dvh">
@@ -27,10 +43,15 @@ export function App() {
         </header>
 
         <main className="mt-6 rounded-2xl border border-line bg-card p-4 shadow-[0_18px_50px_-28px_rgba(28,25,21,0.55)] sm:p-6">
-          {done ? (
-            <SuccessCard onReset={() => setDone(false)} />
+          {view.kind === "success" ? (
+            <SuccessCard email={view.email} onBack={() => backToForm(view.email)} />
           ) : (
-            <SubscribeForm siteKey={siteKey} onSuccess={() => setDone(true)} />
+            <SubscribeForm
+              key={view.formKey}
+              siteKey={siteKey}
+              confirmedEmail={view.confirmedEmail}
+              onSuccess={showSuccess}
+            />
           )}
         </main>
 
