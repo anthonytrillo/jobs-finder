@@ -1,0 +1,72 @@
+name: Deploy GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Setup Pages
+        id: pages
+        uses: actions/configure-pages@v5
+
+      - name: Install
+        working-directory: web
+        run: npm ci
+
+      - name: Check public config
+        env:
+          VITE_WEBHOOK_URL: ${{ secrets.VITE_WEBHOOK_URL }}
+          VITE_TURNSTILE_SITE_KEY: ${{ secrets.VITE_TURNSTILE_SITE_KEY }}
+        run: |
+          if [ -z "$VITE_WEBHOOK_URL" ] || [ -z "$VITE_TURNSTILE_SITE_KEY" ]; then
+            echo "::warning::Faltan VITE_WEBHOOK_URL o VITE_TURNSTILE_SITE_KEY. La página se publica, pero el formulario no puede anotar suscripciones."
+            exit 0
+          fi
+          node -e 'try { const url = new URL(process.env.VITE_WEBHOOK_URL); if ((url.protocol !== "https:" && url.protocol !== "http:") || url.username || url.password) throw new Error("invalid"); } catch { console.error("VITE_WEBHOOK_URL tiene que ser una URL http(s) sin usuario ni contraseña."); process.exit(1); }'
+
+      - name: Build
+        working-directory: web
+        env:
+          BASE_PATH: ${{ steps.pages.outputs.base_path }}
+          VITE_WEBHOOK_URL: ${{ secrets.VITE_WEBHOOK_URL }}
+          VITE_TURNSTILE_SITE_KEY: ${{ secrets.VITE_TURNSTILE_SITE_KEY }}
+        run: npm run build
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: web/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4

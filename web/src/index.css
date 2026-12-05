@@ -1,0 +1,52 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Avenir Next", "Segoe UI", "Helvetica Neue", sans-serif;
+  --font-serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --color-paper: #f3efe6;
+  --color-ink: #1c1915;
+  --color-muted: #5a5349;
+  --color-line: #ddd4c4;
+  --color-card: #fffcf7;
+  --color-plaza: #085041;
+  --color-plaza-dark: #063d31;
+  --color-plaza-soft: #e4f3ed;
+  --color-danger: #8c2f2f;
+  --color-danger-soft: #f8ebe8;
+  --color-hint: #7a4e12;
+  --color-hint-soft: #fbf3e4;
+  --color-placeholder: #6f675c;
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+.city-grid {
+  background-color: var(--color-paper);
+  background-image:
+    linear-gradient(to right, rgb(28 25 21 / 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(28 25 21 / 0.045) 1px, transparent 1px),
+    linear-gradient(45deg, transparent 46%, rgb(8 80 65 / 0.08) 46% 54%, transparent 54%),
+    linear-gradient(-45deg, transparent 46%, rgb(8 80 65 / 0.08) 46% 54%, transparent 54%);
+  background-size: 56px 56px;
+}
+
+.noscript {
+  margin: 2rem auto;
+  max-width: 30rem;
+  padding: 0 1rem;
+  font-family: var(--font-sans);
+  line-height: 1.5;
+}
